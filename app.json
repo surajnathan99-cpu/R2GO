@@ -33,7 +33,15 @@
           "cameraPermission": "R2GO uses the camera to scan job vacancy ads."
         }
       ],
-      "expo-document-picker"
+      "expo-document-picker",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# PDFBox (Basic mode PDF reading): optional JPEG 2000 decoder is not bundled\n-dontwarn com.gemalto.jp2.JP2Decoder\n-keep class com.tom_roush.pdfbox.** { *; }"
+          }
+        }
+      ]
     ]
   }
 }

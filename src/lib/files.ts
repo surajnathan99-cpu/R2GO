@@ -5,13 +5,14 @@ import type { InputFile } from "./claude";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
 
-export type PickedFile = InputFile & { name: string };
+// uri points at the picked file on this phone (used by Basic mode for on-device text reading).
+export type PickedFile = InputFile & { name: string; uri: string };
 
 export async function pickPdf(): Promise<PickedFile | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true });
   if (res.canceled || !res.assets?.length) return null;
   const a = res.assets[0];
-  return { name: a.name, mediaType: "application/pdf", base64: await new File(a.uri).base64() };
+  return { name: a.name, uri: a.uri, mediaType: "application/pdf", base64: await new File(a.uri).base64() };
 }
 
 export async function pickJobDocument(): Promise<PickedFile[]> {
@@ -26,7 +27,7 @@ export async function pickJobDocument(): Promise<PickedFile[]> {
     const mt = (a.mimeType ?? "").toLowerCase();
     const mediaType = (mt === "application/pdf" || (IMAGE_TYPES as readonly string[]).includes(mt) ? mt : null) as PickedFile["mediaType"] | null;
     if (!mediaType) throw new Error(`${a.name}: only PDF, JPG, PNG, GIF or WEBP files are supported.`);
-    out.push({ name: a.name, mediaType, base64: await new File(a.uri).base64() });
+    out.push({ name: a.name, uri: a.uri, mediaType, base64: await new File(a.uri).base64() });
   }
   return out;
 }
@@ -35,7 +36,7 @@ async function fromImagePicker(res: ImagePicker.ImagePickerResult): Promise<Pick
   if (res.canceled) return [];
   return res.assets
     .filter((a) => a.base64)
-    .map((a, i) => ({ name: a.fileName ?? `photo-${i + 1}.jpg`, mediaType: "image/jpeg" as const, base64: a.base64 as string }));
+    .map((a, i) => ({ name: a.fileName ?? `photo-${i + 1}.jpg`, uri: a.uri, mediaType: "image/jpeg" as const, base64: a.base64 as string }));
 }
 
 export async function pickJobPhotos(): Promise<PickedFile[]> {

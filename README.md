@@ -4,23 +4,30 @@ A mobile app (Android and iOS) that tailors your resume to a job vacancy and exp
 
 ## What it does
 
-1. **My Resume**: upload your latest resume (PDF). Claude reads it and R2GO saves the details on your phone.
+1. **My Resume**: upload your latest resume (PDF). R2GO reads it and saves the details on your phone.
 2. **Tailor**: add the job vacancy as a camera photo, gallery image(s) or a PDF/image file. R2GO scans the requirements and ATS keywords.
-3. **Create tailored resume**: Claude rewrites your resume for that job using only facts from your resume, shows matched and missing keywords, and exports an ATS-friendly PDF (single column, standard headings, real text, Arial).
+3. **Create tailored resume**: R2GO tailors your resume for that job using only facts from your resume, shows matched and missing keywords, and exports an ATS-friendly PDF (single column, standard headings, real text, Arial).
 4. **History**: download any earlier tailored resume again.
-5. **Settings**: Claude API key, sign out, delete your data.
+5. **Settings**: optional Claude API key (Smart mode), sign out, delete your data.
+
+## Two modes
+
+- **Basic mode (free, no API key, works offline).** Everything runs on the phone. Text PDFs are read with `expo-pdf-text-extract` (scanned PDFs have no text and are not supported). Job ad photos are read with on-device OCR via `expo-text-extractor` (Google ML Kit on Android, Apple Vision on iOS). Sections and ATS keywords are found with rules and a built-in skill list (`src/lib/basic/skills.ts`); you can type extra keywords. The resume is reordered (matching skills, bullets and projects first, matched keywords listed in Skills with the ad's spelling) but **not reworded**.
+- **Smart mode (your own Claude API key).** Claude reads the resume and job ad and rewrites the resume. Saving a key in Settings switches to Smart mode; clearing it goes back to Basic.
+
+Basic mode uses native modules, so it works in the installed app (APK / development build), not in Expo Go.
 
 ## Privacy and storage
 
 - Login is email and password, local to the phone. Passwords are stored only as a salted, iterated SHA-256 hash in secure storage (iOS Keychain / Android Keystore via `expo-secure-store`).
 - The Claude API key is kept in secure storage.
-- Resume data and history are kept in app storage on the phone (`AsyncStorage`). Nothing is uploaded except the files you send to the Claude API for analysis.
+- Resume data and history are kept in app storage on the phone (`AsyncStorage`). In Basic mode nothing leaves the phone. In Smart mode only the files you send to the Claude API for analysis are uploaded.
 - Uninstalling the app deletes all data. There is no account recovery, because there is no server.
 
 ## Requirements
 
 - Node.js 20+ and npm
-- A Claude API key from the Claude Console: https://platform.claude.com/settings/keys (the app uses model `claude-opus-5-5`)
+- Optional, for Smart mode: a Claude API key from the Claude Console: https://platform.claude.com/settings/keys (the app uses model `claude-opus-5-5`)
 
 ## Run it on your phone (quickest: Expo Go)
 
