@@ -23,8 +23,13 @@ export default function SettingsTab({ email, apiKey, onKeySaved, onDataCleared, 
         <Button kind="secondary" label="Sign out" onPress={onLogout} />
       </Card>
       <Card>
-        <Title>Claude API key</Title>
-        <Muted>R2GO uses Claude to read resumes and job ads. The key is kept in this phone's secure storage.</Muted>
+        <Title>Mode: {apiKey ? "Smart (Claude)" : "Basic (free)"}</Title>
+        <Muted>
+          Basic mode needs no key. It reads text PDFs and job ad photos on this phone, matches the job's keywords and reorders your resume, but does not reword it.
+        </Muted>
+        <Muted>
+          Smart mode (optional): save your own Claude API key and Claude reads your resume and the job ad and rewrites your resume for the job. Usage is billed to your Claude account. The key is kept in this phone's secure storage. Clear the key to go back to Basic mode.
+        </Muted>
         <Text style={{ color: colors.primary, marginVertical: 8 }} onPress={() => Linking.openURL("https://platform.claude.com/settings/keys")}>
           Get an API key from the Claude Console
         </Text>

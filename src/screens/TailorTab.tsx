@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
-import { analyzeJob, tailorResume } from "../lib/claude";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { analyzeJob, modeOf, tailorResume } from "../lib/engine";
 import { pickJobDocument, pickJobPhotos, takeJobPhoto, type PickedFile } from "../lib/files";
 import { exportResumePdf, sharePdf } from "../lib/pdf";
 import type { JobRequirements, StoredResume, TailoredRecord } from "../lib/schemas";
 import { addHistory } from "../lib/storage";
-import { Button, Card, Chips, ErrorText, Muted, Title, colors, s } from "../ui";
+import { Button, Card, Chips, ErrorText, Field, Muted, Title, colors, s } from "../ui";
 import ResumeView from "./ResumeView";
 
 type Props = { email: string; apiKey: string | null; resume: StoredResume | null; goResume: () => void; goSettings: () => void; onCreated: () => void };
@@ -16,17 +16,18 @@ export default function TailorTab({ email, apiKey, resume, goResume, goSettings,
   const [record, setRecord] = useState<TailoredRecord | null>(null);
   const [busy, setBusy] = useState<null | "job" | "tailor" | "pdf">(null);
   const [error, setError] = useState<string | null>(null);
+  const [extra, setExtra] = useState("");
+  const basic = modeOf(apiKey) === "basic";
 
   async function add(getter: () => Promise<PickedFile[]>) {
     setError(null);
     try {
       const picked = await getter();
-      if (picked.length) { setFiles((f) => [...f, ...picked]); setJob(null); setRecord(null); }
+      if (picked.length) { setFiles((f) => [...f, ...picked]); setJob(null); setRecord(null); setExtra(""); }
     } catch (e) { setError((e as Error).message); }
   }
 
   async function scan() {
-    if (!apiKey) return Alert.alert("Claude API key needed", "Add your Claude API key in Settings first.", [{ text: "Open Settings", onPress: goSettings }]);
     setError(null); setBusy("job");
     try { setJob(await analyzeJob(apiKey, files)); setRecord(null); }
     catch (e) { setError((e as Error).message); }
@@ -34,11 +35,14 @@ export default function TailorTab({ email, apiKey, resume, goResume, goSettings,
   }
 
   async function tailor() {
-    if (!apiKey || !resume || !job) return;
+    if (!resume || !job) return;
     setError(null); setBusy("tailor");
     try {
-      const tailored = await tailorResume(apiKey, resume.profile, job);
-      const rec: TailoredRecord = { id: String(Date.now()), createdAt: new Date().toISOString(), job, tailored };
+      // Keywords the user typed are added to the job's keywords (helps Basic mode most).
+      const typed = extra.split(/[,\n]/).map((k) => k.trim()).filter(Boolean);
+      const j: JobRequirements = typed.length ? { ...job, keywords: [...job.keywords, ...typed] } : job;
+      const tailored = await tailorResume(apiKey, resume.profile, j);
+      const rec: TailoredRecord = { id: String(Date.now()), createdAt: new Date().toISOString(), job: j, tailored };
       await addHistory(email, rec);
       setRecord(rec);
       onCreated();
@@ -71,6 +75,12 @@ export default function TailorTab({ email, apiKey, resume, goResume, goSettings,
       <Card>
         <Title>Step 2: Job vacancy</Title>
         <Muted>Add the job ad as a photo, screenshot or PDF. You can add several pages.</Muted>
+        {basic && (
+          <Muted>
+            Basic mode (free, no API key): R2GO reads the ad on this phone and matches keywords. It reorders your resume but does not reword it. For rewritten bullets, add a Claude API key in{" "}
+            <Text style={{ color: colors.primary }} onPress={goSettings}>Settings</Text>.
+          </Muted>
+        )}
         <View style={{ flexDirection: "row", gap: 8 }}>
           <View style={{ flex: 1 }}><Button kind="secondary" label="Camera" onPress={() => add(takeJobPhoto)} /></View>
           <View style={{ flex: 1 }}><Button kind="secondary" label="Photos" onPress={() => add(pickJobPhotos)} /></View>
@@ -93,6 +103,8 @@ export default function TailorTab({ email, apiKey, resume, goResume, goSettings,
           {!!job.summary && <Text style={s.body}>{job.summary}</Text>}
           <Text style={s.h3}>Required skills</Text><Chips items={job.requiredSkills} />
           <Text style={s.h3}>ATS keywords</Text><Chips items={job.keywords} />
+          {basic && !job.keywords.length && <Muted>No keywords were found. Type the key skills from the ad below.</Muted>}
+          <Field label="Add more keywords from the ad (optional, comma separated)" value={extra} onChangeText={(t) => { setExtra(t); setRecord(null); }} placeholder="e.g. Power BI, stakeholder management" />
           <Button label={busy === "tailor" ? "Tailoring your resume..." : "Step 3: Create tailored resume"} onPress={tailor} busy={busy === "tailor"} />
         </Card>
       )}
